@@ -1,0 +1,117 @@
+name: Validate, Promote & Release
+
+on:
+  push:
+    branches:
+      - development
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-pipeline
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate Skills
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate skill directories
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=0
+          for dir in */; do
+            dir="${dir%/}"
+            case "$dir" in
+              .* ) continue ;;
+            esac
+
+            skill_file="$dir/SKILL.md"
+            if [[ ! -f "$skill_file" ]]; then
+              echo "::error::Missing $skill_file"
+              exit 1
+            fi
+
+            if ! head -n 1 "$skill_file" | grep -q '^---'; then
+              echo "::error::$skill_file is missing YAML frontmatter"
+              exit 1
+            fi
+
+            if ! grep -q '^name:' "$skill_file"; then
+              echo "::error::$skill_file is missing 'name:' in frontmatter"
+              exit 1
+            fi
+
+            if ! grep -q '^description:' "$skill_file"; then
+              echo "::error::$skill_file is missing 'description:' in frontmatter"
+              exit 1
+            fi
+
+            count=$((count + 1))
+          done
+
+          echo "Validated $count skill(s) successfully."
+
+  promote-and-release:
+    name: Promote to Main & Bump Version
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Merge development into main
+        if: github.ref == 'refs/heads/development'
+        run: |
+          git fetch origin main development
+          git checkout -B main origin/main
+          git merge origin/development --no-edit
+          git push origin main
+
+      - name: Increment patch version and create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          # Ensure we are on main
+          git checkout main
+
+          # Skip if current HEAD on main already has a version tag
+          existing_tag=$(git tag --points-at HEAD "v*.*.*" | head -n 1 || true)
+          if [[ -n "$existing_tag" ]]; then
+            echo "HEAD already tagged as $existing_tag. Skipping version bump."
+            exit 0
+          fi
+
+          latest_tag=$(git tag -l "v*.*.*" --sort=-v:refname | head -n 1 || true)
+          if [[ -z "$latest_tag" ]]; then
+            latest_tag="v0.0.0"
+          fi
+
+          version="${latest_tag#v}"
+          IFS='.' read -r major minor patch <<< "$version"
+          next_patch=$((patch + 1))
+          new_tag="v${major}.${minor}.${next_patch}"
+
+          echo "Bumping version: $latest_tag -> $new_tag"
+          git tag -a "$new_tag" -m "Release $new_tag"
+          git push origin "$new_tag"
+
+          gh release create "$new_tag" \
+            --title "$new_tag" \
+            --generate-notes
