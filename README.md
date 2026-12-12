@@ -8,6 +8,85 @@ Install the desired skill directories using your coding agent’s supported skil
 
 Optional global instruction: Before modifying a Unity project, inspect the project version, package lock and existing conventions; load only relevant skills and their linked daily-development checks. Validate compile, tests and affected assets; report verification gaps.
 
+## Installation
+
+All **49 `unity-*` skill folders** live at the repository root. Keep all `unity-*` directories side-by-side inside your target `skills/` folder so relative cross-skill links resolve properly.
+
+### Option 1: Using `npx skills` (Windows, macOS, Linux — requires Node.js)
+
+- **Install globally (all projects):**
+  ```sh
+  npx skills add https://github.com/chitrang313/unity-ai-skills -g
+  ```
+- **Install into the current Unity project only:**
+  ```sh
+  npx skills add https://github.com/chitrang313/unity-ai-skills
+  ```
+
+### Option 2: Global Install via `git` (No Node.js required)
+
+> **Note:** Replace `.gemini\config\skills` / `~/.gemini/config/skills` with `.agents\skills` / `~/.agents/skills` if your coding agent reads from `.agents/skills`.
+
+#### Windows (Command Prompt / CMD)
+```cmd
+git clone --depth 1 https://github.com/chitrang313/unity-ai-skills "%TEMP%\unity-ai-skills" && mkdir "%USERPROFILE%\.gemini\config\skills" 2>nul & for /D %D in ("%TEMP%\unity-ai-skills\unity-*") do xcopy /E /I /Y "%~fD" "%USERPROFILE%\.gemini\config\skills\%~nxD" >nul && rmdir /S /Q "%TEMP%\unity-ai-skills"
+```
+
+#### Windows (PowerShell)
+```powershell
+$tmp = Join-Path $env:TEMP 'unity-ai-skills'
+$dest = Join-Path $env:USERPROFILE '.gemini\config\skills'
+if (Test-Path $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
+git clone --depth 1 https://github.com/chitrang313/unity-ai-skills $tmp
+New-Item -ItemType Directory -Path $dest -Force | Out-Null
+Get-ChildItem -Path $tmp -Directory -Filter 'unity-*' | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $dest $_.Name) -Recurse -Force }
+Remove-Item -LiteralPath $tmp -Recurse -Force
+```
+
+#### macOS / Linux (Terminal)
+```bash
+git clone --depth 1 https://github.com/chitrang313/unity-ai-skills /tmp/unity-ai-skills && mkdir -p ~/.gemini/config/skills && cp -R /tmp/unity-ai-skills/unity-* ~/.gemini/config/skills/ && rm -rf /tmp/unity-ai-skills
+```
+
+### Option 3: Project-Local Install (Recommended for Teams)
+
+Run from your Unity project root (`.agents/skills/`):
+
+- **Windows (CMD):**
+  ```cmd
+  git clone --depth 1 https://github.com/chitrang313/unity-ai-skills "%TEMP%\unity-ai-skills" && mkdir ".agents\skills" 2>nul & for /D %D in ("%TEMP%\unity-ai-skills\unity-*") do xcopy /E /I /Y "%~fD" ".agents\skills\%~nxD" >nul && rmdir /S /Q "%TEMP%\unity-ai-skills"
+  ```
+- **macOS / Linux (Terminal):**
+  ```bash
+  git clone --depth 1 https://github.com/chitrang313/unity-ai-skills /tmp/unity-ai-skills && mkdir -p .agents/skills && cp -R /tmp/unity-ai-skills/unity-* .agents/skills/ && rm -rf /tmp/unity-ai-skills
+  ```
+
+## Verify Installation
+
+Confirm that all **49** `unity-*` folders exist and each contains a `SKILL.md` file:
+
+- **Windows (CMD):**
+  ```cmd
+  dir /b "%USERPROFILE%\.gemini\config\skills\unity-*"
+  dir /s /b "%USERPROFILE%\.gemini\config\skills\unity-*\SKILL.md" | find /c "SKILL.md"
+  ```
+  Expected count: `49` (for project-local install, replace `%USERPROFILE%\.gemini\config\skills` with `.agents\skills`).
+
+- **Windows (PowerShell):**
+  ```powershell
+  (Get-ChildItem "$env:USERPROFILE\.gemini\config\skills\unity-*\SKILL.md").Count
+  ```
+  Expected output: `49`.
+
+- **macOS / Linux (Terminal):**
+  ```bash
+  ls -d ~/.gemini/config/skills/unity-*
+  ls ~/.gemini/config/skills/unity-*/SKILL.md | wc -l
+  ```
+  Expected count: `49` (for project-local install, replace `~/.gemini/config/skills` with `.agents/skills`).
+
+After verifying the files on disk, start a **new conversation** (or reload your editor/agent) so the newly installed skills are discovered automatically.
+
 ## New skills
 
 - [unity-development-workflow](unity-development-workflow/SKILL.md) — Unity Feature Development and Code Review
